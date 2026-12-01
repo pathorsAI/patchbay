@@ -11,7 +11,6 @@
 //! `ps` and gets written to `~/.zsh_history` verbatim.
 
 use std::io::{IsTerminal, Read, Write};
-use std::process::{Command as Process, Stdio};
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
@@ -65,7 +64,24 @@ pub enum Command {
     /// them here would only make the registry lie about it.
     Edit(EditArgs),
     /// Put a key's value on the clipboard, without printing it.
-    Copy { id: String },
+    ///
+    /// The item is marked concealed, so clipboard managers that honour the
+    /// nspasteboard.org convention (Raycast, Maccy, Paste) do not record it.
+    Copy {
+        id: String,
+        /// Empty the clipboard after this many seconds, unless something else
+        /// was copied in the meantime. 0 leaves it there.
+        #[arg(long, value_name = "SECS", default_value_t = 0)]
+        clear_after: u64,
+    },
+    /// Internal: the delayed half of `copy --clear-after`.
+    #[command(hide = true)]
+    ClearClipboard {
+        #[arg(long)]
+        change_count: isize,
+        #[arg(long)]
+        after: u64,
+    },
     /// Run a command with keys in its environment.
     ///
     /// The blessed path for an agent or a script that needs a credential: the
@@ -236,7 +252,15 @@ pub fn run(command: Command, styles: &Styles) -> Result<i32> {
         Command::Add(args) => add(&registry, args),
         Command::List(args) => list(&registry, args, styles),
         Command::Edit(args) => edit(&registry, args),
-        Command::Copy { id } => copy(&registry, &id),
+        Command::Copy { id, clear_after } => copy(&registry, &id, clear_after),
+        Command::ClearClipboard {
+            change_count,
+            after,
+        } => {
+            std::thread::sleep(std::time::Duration::from_secs(after));
+            crate::clipboard::clear_if_unchanged(change_count);
+            Ok(0)
+        }
         Command::Run {
             keys,
             aliases,
@@ -359,15 +383,22 @@ fn list(registry: &KeyRegistry, args: ListArgs, styles: &Styles) -> Result<i32> 
 // ---------------------------------------------------------------------------
 
 /// `pb key copy` — keychain → clipboard, with the value never touching stdout.
-fn copy(registry: &KeyRegistry, id: &str) -> Result<i32> {
+fn copy(registry: &KeyRegistry, id: &str, clear_after: u64) -> Result<i32> {
     let entry = registry
         .get(id)?
         .ok_or_else(|| anyhow::anyhow!("no key registered as `{id}`"))?;
     let secret = registry.get_secret(id)?;
-    to_clipboard(&secret)?;
+    let change_count = crate::clipboard::write_concealed(&secret)?;
     drop(secret);
     println!("copied {} (…{}) to the clipboard", entry.id, entry.last4);
-    println!("  it stays there until you copy something else — paste it and move on");
+    if clear_after == 0 {
+        println!("  it stays there until you copy something else — paste it and move on");
+        return Ok(0);
+    }
+    match crate::clipboard::schedule_clear(change_count, clear_after) {
+        Ok(()) => println!("  cleared in {clear_after}s unless you copy something else first"),
+        Err(e) => eprintln!("  could not schedule the clear ({e}) — it stays until you copy something else"),
+    }
     Ok(0)
 }
 
@@ -1067,27 +1098,6 @@ fn parse_expiry(raw: &str) -> Result<DateTime<Utc>> {
 // ---------------------------------------------------------------------------
 // output
 // ---------------------------------------------------------------------------
-
-/// Hand the value to `pbcopy` on stdin. Never argv, never stdout.
-fn to_clipboard(secret: &str) -> Result<()> {
-    let mut child = Process::new("pbcopy")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .context("could not run `pbcopy`")?;
-    child
-        .stdin
-        .take()
-        .ok_or_else(|| anyhow::anyhow!("`pbcopy` gave us no stdin"))?
-        .write_all(secret.as_bytes())
-        .context("could not write to `pbcopy`")?;
-    let status = child.wait().context("`pbcopy` did not finish")?;
-    if !status.success() {
-        anyhow::bail!("`pbcopy` exited with {status}");
-    }
-    Ok(())
-}
 
 fn pad(s: &str, width: usize) -> String {
     let len = s.chars().count();

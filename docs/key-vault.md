@@ -267,7 +267,10 @@ second; if the Keychain refuses, the metadata file is restored to exactly what
 it was. The registry never advertises a key whose value was never stored.
 
 **Writing is easy, reading is not.** There is no `pb key show`. Two commands
-read a value and they are the only two. `pb key copy` pipes it into `pbcopy`;
+read a value and they are the only two. `pb key copy` writes it to the
+pasteboard marked `org.nspasteboard.ConcealedType`, so clipboard managers that
+honour the convention (Raycast, Maccy, Paste) keep it out of their history, and
+`--clear-after <secs>` empties the clipboard later if nothing else was copied;
 `pb key run` puts it in one child process's environment. Neither passes it
 through stdout, a log, argv or your shell history, and neither prints it.
 

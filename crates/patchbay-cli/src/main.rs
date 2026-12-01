@@ -4,6 +4,7 @@
 //! probes found, and never reads tool state itself. Formatting lives in
 //! [`render`]; this file is argument parsing, dispatch and exit codes.
 
+mod clipboard;
 mod env;
 mod keys;
 mod mcp;
