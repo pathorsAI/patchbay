@@ -38,7 +38,7 @@ function nonEmpty(value: unknown): string | null {
 /** Turns whatever `pb key list --json` printed into well-formed metadata, dropping entries without an id. */
 export function normalizeKeys(raw: unknown): KeyMeta[] {
   if (!Array.isArray(raw)) {
-    throw new Error("pb key list --json did not return a JSON array");
+    throw new TypeError("pb key list --json did not return a JSON array");
   }
   const out: KeyMeta[] = [];
   for (const item of raw) {
@@ -74,29 +74,36 @@ export function normalizeKeys(raw: unknown): KeyMeta[] {
 export function parseQuery(text: string): ParsedQuery {
   const q: ParsedQuery = { env: [], provider: [], expDays: null, terms: [] };
   for (const token of text.trim().split(/\s+/)) {
-    if (!token) continue;
-    const m = /^(env|p|provider|exp):(.*)$/i.exec(token);
-    if (!m) {
-      q.terms.push(token.toLowerCase());
-      continue;
-    }
-    const key = m[1].toLowerCase();
-    const value = m[2];
-    if (value === "") continue;
-    if (key === "env") {
-      q.env.push(value.toLowerCase());
-    } else if (key === "p" || key === "provider") {
-      q.provider.push(value.toLowerCase());
-    } else {
-      const days = Number(value);
-      if (Number.isFinite(days) && days >= 0) {
-        q.expDays = q.expDays === null ? days : Math.min(q.expDays, days);
-      } else {
-        q.terms.push(token.toLowerCase());
-      }
-    }
+    if (token) applyToken(q, token);
   }
   return q;
+}
+
+function applyToken(q: ParsedQuery, token: string): void {
+  const m = /^(env|p|provider|exp):(.*)$/i.exec(token);
+  if (!m) {
+    q.terms.push(token.toLowerCase());
+    return;
+  }
+  const key = m[1].toLowerCase();
+  const value = m[2];
+  if (value === "") return;
+  if (key === "env") {
+    q.env.push(value.toLowerCase());
+  } else if (key === "p" || key === "provider") {
+    q.provider.push(value.toLowerCase());
+  } else {
+    applyExpiry(q, token, value);
+  }
+}
+
+function applyExpiry(q: ParsedQuery, token: string, value: string): void {
+  const days = Number(value);
+  if (Number.isFinite(days) && days >= 0) {
+    q.expDays = q.expDays === null ? days : Math.min(q.expDays, days);
+  } else {
+    q.terms.push(token.toLowerCase());
+  }
 }
 
 function parseTime(iso: string | null): number | null {
@@ -140,14 +147,16 @@ export function rankKey(key: KeyMeta, q: ParsedQuery): number {
   if (needles.length === 0) return 3;
   const env = (key.env ?? "").toLowerCase();
   const id = key.id.toLowerCase();
-  if (env && needles.some((n) => env === n)) return 0;
+  if (env && needles.includes(env)) return 0;
   if (env && needles.some((n) => env.startsWith(n))) return 1;
   if (needles.some((n) => id.startsWith(n))) return 2;
   return 3;
 }
 
 function compareId(a: KeyMeta, b: KeyMeta): number {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
+  return 0;
 }
 
 export function filterAndRank(keys: KeyMeta[], text: string, now: number = Date.now()): KeyMeta[] {

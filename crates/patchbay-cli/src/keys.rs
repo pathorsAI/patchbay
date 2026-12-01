@@ -397,7 +397,9 @@ fn copy(registry: &KeyRegistry, id: &str, clear_after: u64) -> Result<i32> {
     }
     match crate::clipboard::schedule_clear(change_count, clear_after) {
         Ok(()) => println!("  cleared in {clear_after}s unless you copy something else first"),
-        Err(e) => eprintln!("  could not schedule the clear ({e}) — it stays until you copy something else"),
+        Err(e) => eprintln!(
+            "  could not schedule the clear ({e}) — it stays until you copy something else"
+        ),
     }
     Ok(0)
 }

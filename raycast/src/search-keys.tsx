@@ -146,15 +146,17 @@ function expiryAccessory(key: KeyMeta): List.Item.Accessory | null {
   return { text: dateText, tooltip: `Expires ${dateText}` };
 }
 
-function KeyItem(props: {
-  keyMeta: KeyMeta;
-  subtitle: string | undefined;
-  isShowingDetail: boolean;
-  onCopy: () => void;
-  onPaste: () => void;
-  onToggleDetail: () => void;
-  onRefresh: () => void;
-}) {
+function KeyItem(
+  props: Readonly<{
+    keyMeta: KeyMeta;
+    subtitle: string | undefined;
+    isShowingDetail: boolean;
+    onCopy: () => void;
+    onPaste: () => void;
+    onToggleDetail: () => void;
+    onRefresh: () => void;
+  }>,
+) {
   const { keyMeta: key, subtitle, isShowingDetail } = props;
 
   const accessories: List.Item.Accessory[] = [];
@@ -222,7 +224,7 @@ function KeyItem(props: {
   );
 }
 
-function KeyDetail({ keyMeta: key }: { keyMeta: KeyMeta }) {
+function KeyDetail({ keyMeta: key }: Readonly<{ keyMeta: KeyMeta }>) {
   const exp = expiryState(key);
   const L = List.Item.Detail.Metadata;
   return (
