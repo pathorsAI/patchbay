@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0] - 2026-12-02
 
 ### Added
 
@@ -16,6 +16,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`pb key copy --clear-after <secs>`** empties the clipboard after the delay,
   unless something else was copied in between. The waiting process is handed
   the pasteboard's change count, never the value.
+- **`--passphrase-file <path>` and `--passphrase-fd <n>` on `pb export` and
+  `pb import`.** The old rule refused a passphrase from anything but a
+  terminal. Its reason — argv is visible to `ps` and lands in shell history — is
+  right and is kept, but a TTY test is the wrong instrument for it: it stops no
+  attacker and it stopped every legitimate automation, including a real move
+  that worked around it with a pty wrapper whose echo wrote the passphrase into
+  a log. That is the leak the rule exists to prevent, caused by the rule. So
+  patchbay now lets automation name its source the way gpg, restic, borg and age
+  do. A passphrase file that the group or the world can read is refused, because
+  with that flag the file *is* the secret. Still no passphrase as an argument.
+
+- **`pb import <bundle> --keys-only`** — restore just the vault half, for
+  finishing a move whose keychain writes were refused.
+
+- **`pb key verify <ID>...` and `pb key verify --all`.** It took exactly one id,
+  which in a vault of 64 keys means nobody checks. A sweep runs the network
+  calls bounded-concurrent and prints a tally. Exit codes are now three: 1 if a
+  provider says a key is dead, 2 if a provider could not be reached, 0
+  otherwise — and `inconclusive` and `unsupported` are in that 0, because
+  neither is a fact about the key.
+
+- **Frontend tests.** The panel had none, and the refresh bug above is exactly
+  the kind nothing else could catch. vitest + Testing Library, mocked at
+  `invoke` — the one thing genuinely absent from a test process — with the four
+  regressions that fail if the fix is reverted.
 
 ### Changed
 
@@ -24,8 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps indefinitely. It now writes through NSPasteboard with
   `org.nspasteboard.ConcealedType`, which Raycast's history, Maccy and Paste
   skip.
-
-## [0.8.0] - 2026-09-10
 
 ### Fixed
 
@@ -89,34 +112,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`pb key verify` offered Grafana's `--endpoint` advice to every unsupported
   provider**, including the 52 in a real vault that have no endpoint to set.
-
-### Added
-
-- **`--passphrase-file <path>` and `--passphrase-fd <n>` on `pb export` and
-  `pb import`.** The old rule refused a passphrase from anything but a
-  terminal. Its reason — argv is visible to `ps` and lands in shell history — is
-  right and is kept, but a TTY test is the wrong instrument for it: it stops no
-  attacker and it stopped every legitimate automation, including a real move
-  that worked around it with a pty wrapper whose echo wrote the passphrase into
-  a log. That is the leak the rule exists to prevent, caused by the rule. So
-  patchbay now lets automation name its source the way gpg, restic, borg and age
-  do. A passphrase file that the group or the world can read is refused, because
-  with that flag the file *is* the secret. Still no passphrase as an argument.
-
-- **`pb import <bundle> --keys-only`** — restore just the vault half, for
-  finishing a move whose keychain writes were refused.
-
-- **`pb key verify <ID>...` and `pb key verify --all`.** It took exactly one id,
-  which in a vault of 64 keys means nobody checks. A sweep runs the network
-  calls bounded-concurrent and prints a tally. Exit codes are now three: 1 if a
-  provider says a key is dead, 2 if a provider could not be reached, 0
-  otherwise — and `inconclusive` and `unsupported` are in that 0, because
-  neither is a fact about the key.
-
-- **Frontend tests.** The panel had none, and the refresh bug above is exactly
-  the kind nothing else could catch. vitest + Testing Library, mocked at
-  `invoke` — the one thing genuinely absent from a test process — with the four
-  regressions that fail if the fix is reverted.
 
 ## [0.7.0] - 2026-09-08
 
