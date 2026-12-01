@@ -5,6 +5,26 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **A Raycast extension** in `raycast/`: search the key vault by name,
+  variable, provider or expiry (`env:`, `p:`, `exp:`) and copy or paste a value
+  without leaving the keyboard. It only ever runs `pb key list --json` and
+  `pb key copy`, so the value never enters Raycast's own process.
+- **`pb key copy --clear-after <secs>`** empties the clipboard after the delay,
+  unless something else was copied in between. The waiting process is handed
+  the pasteboard's change count, never the value.
+
+### Changed
+
+- **`pb key copy` marks the clipboard item concealed.** It used to pipe the
+  value into `pbcopy`, which every clipboard manager records in plain text and
+  keeps indefinitely. It now writes through NSPasteboard with
+  `org.nspasteboard.ConcealedType`, which Raycast's history, Maccy and Paste
+  skip.
+
 ## [0.8.0] - 2026-09-10
 
 ### Fixed

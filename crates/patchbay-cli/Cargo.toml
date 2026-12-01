@@ -24,3 +24,11 @@ rpassword = "7"
 [dev-dependencies]
 # `absorb` is registry logic; its tests need a tempdir vault.
 tempfile = "3"
+
+# `pb key copy` writes through NSPasteboard instead of `pbcopy`: only the
+# pasteboard API can mark the item concealed (nspasteboard.org) so clipboard
+# managers — Raycast's history, Maccy, Paste — leave the secret out.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard"] }
