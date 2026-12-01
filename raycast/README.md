@@ -1,6 +1,18 @@
-# patchbay for Raycast
+# Patchbay
 
-Search the keys in your local [patchbay](../README.md) vault from Raycast and copy or paste a secret without the value ever passing through Raycast.
+Search the keys in your local [patchbay](https://github.com/pathorsAI/patchbay) vault from Raycast and copy or paste a secret without the value ever passing through Raycast.
+
+## Requirements
+
+This extension drives the `pb` command-line tool, which keeps the secrets in your macOS keychain. Install `pb` 0.8.0 or later first:
+
+```bash
+tag=v0.8.0; arch=aarch64-apple-darwin   # x86_64-apple-darwin on Intel
+curl -fsSL "https://github.com/pathorsAI/patchbay/releases/download/$tag/pb-$tag-$arch.tar.gz" | tar xz -C /tmp
+mkdir -p ~/.local/bin && mv /tmp/pb ~/.local/bin/
+```
+
+Then register a key with `pb key add`, or open the patchbay panel from the [latest release](https://github.com/pathorsAI/patchbay/releases/latest). If `pb` lives somewhere other than `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`, set **pb Path** in the extension preferences.
 
 ## How it works
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "patchbay",
-  "title": "patchbay",
-  "description": "Search the patchbay key vault and copy or paste secrets without exposing them to Raycast.",
+  "title": "Patchbay",
+  "description": "Search your local patchbay key vault and copy or paste secrets. The value goes from the macOS keychain to the clipboard through the pb CLI and never passes through Raycast.",
   "icon": "extension-icon.png",
   "author": "yjack",
   "license": "MIT",
@@ -46,10 +46,22 @@
       "required": false,
       "default": "45",
       "data": [
-        { "title": "Never", "value": "0" },
-        { "title": "30 seconds", "value": "30" },
-        { "title": "45 seconds", "value": "45" },
-        { "title": "90 seconds", "value": "90" }
+        {
+          "title": "Never",
+          "value": "0"
+        },
+        {
+          "title": "30 seconds",
+          "value": "30"
+        },
+        {
+          "title": "45 seconds",
+          "value": "45"
+        },
+        {
+          "title": "90 seconds",
+          "value": "90"
+        }
       ]
     }
   ],
