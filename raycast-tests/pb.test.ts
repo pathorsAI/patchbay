@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareVersions, installCommand, parsePbVersion } from "./pb";
+import { compareVersions, installCommand, parsePbVersion } from "../raycast/src/pb";
 
 test("compareVersions orders dotted versions numerically", () => {
   assert.ok(compareVersions("0.7.0", "0.8.0") < 0);
