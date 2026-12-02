@@ -18,7 +18,7 @@ export const RELEASES_URL = "https://github.com/pathorsAI/patchbay/releases/late
 export function installCommand(arch: string = process.arch): string {
   const target = arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
   return [
-    `tag=$(curl -fsSL https://api.github.com/repos/pathorsAI/patchbay/releases/latest | sed -n 's/.*"tag_name": *"\\([^"]*\\)".*/\\1/p')`,
+    String.raw`tag=$(curl -fsSL https://api.github.com/repos/pathorsAI/patchbay/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')`,
     `mkdir -p ~/.local/bin`,
     `curl -fsSL "https://github.com/pathorsAI/patchbay/releases/download/$tag/pb-$tag-${target}.tar.gz" | tar xz -C ~/.local/bin pb`,
   ].join(" && ");
@@ -45,8 +45,8 @@ export function compareVersions(a: string, b: string): number {
 
 /** Pulls `0.8.0` out of `pb 0.8.0`. */
 export function parsePbVersion(output: string): string | null {
-  const m = /(\d+\.\d+\.\d+)/.exec(output);
-  return m ? m[1] : null;
+  // Bounded quantifiers on whitespace-split tokens: no backtracking on odd output.
+  return output.split(/\s/).find((token) => /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(token)) ?? null;
 }
 
 export function resolvePbPath(preference: string | undefined): string {
