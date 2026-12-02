@@ -7,6 +7,7 @@ import {
   Icon,
   LaunchProps,
   List,
+  open,
   openExtensionPreferences,
   getPreferenceValues,
   showHUD,
@@ -16,7 +17,17 @@ import {
 } from "@raycast/api";
 import { runAppleScript, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
-import { copyKey, listKeys, resolvePbPath } from "./pb";
+import {
+  assertPbVersion,
+  copyKey,
+  installCommand,
+  listKeys,
+  MIN_PB_VERSION,
+  PbNotFoundError,
+  PbTooOldError,
+  RELEASES_URL,
+  resolvePbPath,
+} from "./pb";
 import { duplicateEnvs, expiryState, filterAndRank, KeyMeta, subtitleFor } from "./search";
 
 interface Preferences {
@@ -30,8 +41,12 @@ function readPreferences(): { pbPathPref: string | undefined; clearAfter: number
   return { pbPathPref: prefs.pbPath, clearAfter: Number.isFinite(n) && n >= 0 ? n : 45 };
 }
 
+const ACCESSIBILITY_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+
 async function loadKeys(pbPathPref: string | undefined): Promise<KeyMeta[]> {
-  return listKeys(resolvePbPath(pbPathPref));
+  const pbPath = resolvePbPath(pbPathPref);
+  await assertPbVersion(pbPath);
+  return listKeys(pbPath);
 }
 
 function displayName(key: KeyMeta): string {
@@ -70,10 +85,14 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       await copyKey(pbPath, key.id, clearAfter);
       const suffix = clearAfter > 0 ? ` — clears in ${clearAfter}s` : "";
       const message = `${paste ? "Pasted" : "Copied"} ${displayName(key)} (…${key.last4})${suffix}`;
-      if (paste) {
-        await closeMainWindow();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        await runAppleScript('tell application "System Events" to keystroke "v" using command down');
+      if (paste && !(await pasteFrontmost())) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Copied, but could not paste",
+          message: "Give Raycast Accessibility access, then try again. The value is on the clipboard.",
+          primaryAction: { title: "Open Accessibility Settings", onAction: () => open(ACCESSIBILITY_SETTINGS) },
+        });
+        return;
       }
       await showHUD(message);
     } catch (e) {
@@ -86,6 +105,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
   }
 
   const showError = !!error && keys.length === 0;
+  const isEmptyVault = !showError && !isLoading && keys.length === 0;
 
   return (
     <List
@@ -97,22 +117,24 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       isShowingDetail={isShowingDetail && !showError}
     >
       {showError ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
-          title="Could not load keys from patchbay"
-          description={`${errorText(error)}\n\nSet the pb path in the extension preferences if pb lives elsewhere.`}
-          actions={
-            <ActionPanel>
-              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
-            </ActionPanel>
-          }
-        />
+        <ErrorState error={error} onRetry={revalidate} />
       ) : (
         <List.EmptyView
           icon={Icon.Key}
-          title={keys.length === 0 ? "No keys" : "No matching keys"}
-          description="Try env:NAME, p:provider or exp:30"
+          title={isEmptyVault ? "No keys yet" : "No matching keys"}
+          description={
+            isEmptyVault
+              ? "Add your first key in a terminal: pb key add <id> --env NAME, then paste the value when asked."
+              : "Try env:NAME, p:provider or exp:30"
+          }
+          actions={
+            isEmptyVault ? (
+              <ActionPanel>
+                <Action.CopyToClipboard title="Copy Pb Key Add Command" content="pb key add my-key --env MY_API_KEY" />
+                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            ) : undefined
+          }
         />
       )}
       {!showError &&
@@ -129,6 +151,56 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
           />
         ))}
     </List>
+  );
+}
+
+/** Closes Raycast and sends cmd+V to the app underneath. False when macOS refused (no Accessibility access). */
+async function pasteFrontmost(): Promise<boolean> {
+  await closeMainWindow();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  try {
+    await runAppleScript('tell application "System Events" to keystroke "v" using command down');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ErrorState({ error, onRetry }: Readonly<{ error: unknown; onRetry: () => void }>) {
+  if (error instanceof PbNotFoundError || error instanceof PbTooOldError) {
+    const tooOld = error instanceof PbTooOldError;
+    return (
+      <List.EmptyView
+        icon={Icon.Download}
+        title={tooOld ? `Update pb to ${MIN_PB_VERSION} or later` : "Install the patchbay CLI"}
+        description={
+          tooOld
+            ? `You have pb ${error.version}. Run the install command in a terminal to upgrade, then retry.`
+            : "This extension reads your keys through the pb command-line tool. Run the install command in a terminal, add a key with pb key add, then retry. If pb lives somewhere else, set its path in the preferences."
+        }
+        actions={
+          <ActionPanel>
+            <Action.CopyToClipboard title="Copy Install Command" content={installCommand()} />
+            <Action.OpenInBrowser title="Open Releases Page" url={RELEASES_URL} />
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+  return (
+    <List.EmptyView
+      icon={Icon.ExclamationMark}
+      title="Could not load keys from patchbay"
+      description={errorText(error)}
+      actions={
+        <ActionPanel>
+          <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
   );
 }
 
