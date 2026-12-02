@@ -9,7 +9,45 @@ import { KeyMeta, normalizeKeys } from "./search";
 
 const TIMEOUT_MS = 15_000;
 
+/** The oldest pb whose `key copy` understands `--clear-after`. */
+export const MIN_PB_VERSION = "0.8.0";
+
+export const RELEASES_URL = "https://github.com/pathorsAI/patchbay/releases/latest";
+
+/** One shell line that installs (or upgrades) the latest pb for this Mac's architecture into ~/.local/bin. */
+export function installCommand(arch: string = process.arch): string {
+  const target = arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
+  return [
+    `tag=$(curl -fsSL https://api.github.com/repos/pathorsAI/patchbay/releases/latest | sed -n 's/.*"tag_name": *"\\([^"]*\\)".*/\\1/p')`,
+    `mkdir -p ~/.local/bin`,
+    `curl -fsSL "https://github.com/pathorsAI/patchbay/releases/download/$tag/pb-$tag-${target}.tar.gz" | tar xz -C ~/.local/bin pb`,
+  ].join(" && ");
+}
+
 export class PbNotFoundError extends Error {}
+
+export class PbTooOldError extends Error {
+  constructor(readonly version: string) {
+    super(`pb ${version} is too old; this extension needs ${MIN_PB_VERSION} or later`);
+  }
+}
+
+/** Compares dotted numeric versions; returns <0, 0 or >0. Missing parts count as 0. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.split(".").map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Pulls `0.8.0` out of `pb 0.8.0`. */
+export function parsePbVersion(output: string): string | null {
+  const m = /(\d+\.\d+\.\d+)/.exec(output);
+  return m ? m[1] : null;
+}
 
 export function resolvePbPath(preference: string | undefined): string {
   const configured = preference?.trim();
@@ -40,6 +78,14 @@ function run(pbPath: string, args: string[]): Promise<string> {
       resolve(String(stdout ?? ""));
     });
   });
+}
+
+/** Throws PbTooOldError when the installed pb predates MIN_PB_VERSION. */
+export async function assertPbVersion(pbPath: string): Promise<void> {
+  const version = parsePbVersion(await run(pbPath, ["--version"]));
+  if (version && compareVersions(version, MIN_PB_VERSION) < 0) {
+    throw new PbTooOldError(version);
+  }
 }
 
 export async function listKeys(pbPath: string): Promise<KeyMeta[]> {

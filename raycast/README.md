@@ -4,15 +4,17 @@ Search the keys in your local [patchbay](https://github.com/pathorsAI/patchbay) 
 
 ## Requirements
 
-This extension drives the `pb` command-line tool, which keeps the secrets in your macOS keychain. Install `pb` 0.8.0 or later first:
+This extension drives the `pb` command-line tool, which keeps the secrets in your macOS keychain. It needs `pb` 0.8.0 or later. If `pb` is missing or too old, the extension shows a **Copy Install Command** action; the same command is here:
 
 ```bash
-tag=v0.8.0; arch=aarch64-apple-darwin   # x86_64-apple-darwin on Intel
-curl -fsSL "https://github.com/pathorsAI/patchbay/releases/download/$tag/pb-$tag-$arch.tar.gz" | tar xz -C /tmp
-mkdir -p ~/.local/bin && mv /tmp/pb ~/.local/bin/
+tag=$(curl -fsSL https://api.github.com/repos/pathorsAI/patchbay/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+mkdir -p ~/.local/bin
+curl -fsSL "https://github.com/pathorsAI/patchbay/releases/download/$tag/pb-$tag-aarch64-apple-darwin.tar.gz" | tar xz -C ~/.local/bin pb
 ```
 
-Then register a key with `pb key add`, or open the patchbay panel from the [latest release](https://github.com/pathorsAI/patchbay/releases/latest). If `pb` lives somewhere other than `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`, set **pb Path** in the extension preferences.
+On an Intel Mac, use `x86_64-apple-darwin`. Then add a key with `pb key add <id> --env NAME` (it asks for the value without echoing it), or use the patchbay panel from the [latest release](https://github.com/pathorsAI/patchbay/releases/latest). If `pb` lives somewhere other than `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`, set **pb Path** in the extension preferences.
+
+**Paste Value** sends ⌘V to the app you were in, which needs Raycast to have Accessibility access (System Settings → Privacy & Security → Accessibility). Without it the value is still copied.
 
 ## How it works
 
