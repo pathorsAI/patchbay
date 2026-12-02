@@ -1,0 +1,11 @@
+{
+  "name": "patchbay-raycast-tests",
+  "private": true,
+  "description": "Unit tests for the Raycast extension in ../raycast, kept out of it so the Store submission ships only what users run.",
+  "scripts": {
+    "test": "tsx --test search.test.ts pb.test.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

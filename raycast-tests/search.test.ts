@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { duplicateEnvs, expiryState, filterAndRank, KeyMeta, normalizeKeys, parseQuery, subtitleFor } from "./search";
+import { duplicateEnvs, expiryState, filterAndRank, KeyMeta, normalizeKeys, parseQuery, subtitleFor } from "../raycast/src/search";
 
 const NOW = Date.parse("2026-12-01T00:00:00Z");
 const day = (n: number) => new Date(NOW + n * 86_400_000).toISOString();
